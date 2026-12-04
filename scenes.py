@@ -30,7 +30,7 @@ class LibraryScene(Scene):
         super().__init__(app)
         self.games = library.scan()
         library.load_history(self.games)
-        self.sort_mode = 0
+        self.sort_mode = 4
         self.filters = [None] + list(config.EMULATORS)  # None = all consoles
         self.filter_index = 0
         self.process = None

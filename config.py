@@ -4,7 +4,7 @@ import sys
  
 WINDOW_SIZE = (1280, 760)
 FPS = 60
-TITLE = "Emulator Bridge"
+TITLE = "EmuBridge"
  
 # ---- Emulators ------------------------------------------------------------
 # "exe": path to the emulator program (edit for your machine).
@@ -17,21 +17,28 @@ EMULATORS = {
         "exe": r"C:\Program Files\PCSX2\pcsx2-qt.exe" if _WIN else "pcsx2",
         "args": ["-batch", "-fullscreen", "--", "{game}"],
         "extensions": [".iso", ".chd", ".bin", ".cso", ".gz"],
-        "rom_dirs": ["~/Documents/Emulators/ps2"],
+        "rom_dirs": ["Games/ps2"],
     },
     "dolphin": {
         "name": "Dolphin", "console": "GameCube / Wii", "color": (176, 66, 200),
         "exe": r"C:\Program Files\Dolphin\Dolphin.exe" if _WIN else "dolphin-emu",
         "args": ["-b", "-e", "{game}"],
         "extensions": [".iso", ".gcm", ".gcz", ".rvz", ".wbfs", ".ciso", ".wad"],
-        "rom_dirs": ["~/Documents/Emulators/gamecube", "~/Documents/Emulators/wii"],
+        "rom_dirs": ["Games/gamecube", "Games/wii"],
     },
     "xemu": {
-        "name": "xemu", "console": "Xbox", "color": (66, 74, 196),
+        "name": "xemu", "console": "Xbox", "color": (20, 94, 16),
         "exe": r"C:\Program Files\xemu\xemu.exe" if _WIN else "xemu",
         "args": ["-full-screen", "-dvd_path", "{game}"],
         "extensions": [".iso", ".xiso"],
-        "rom_dirs": ["~/Documents/Emulators/xbox"],
+        "rom_dirs": ["Games/xbox"],
+    },
+    "xenia": {
+        "name": "xenia", "console": "Xbox 360", "color": (15, 252, 3),
+        "exe": r"C:\Program Files\xemu\xemu.exe" if _WIN else "xenia",
+        "args": ["--fullscreen", "{game}"],
+        "extensions": [".iso", ".xiso"],
+        "rom_dirs": ["Games/xbox360"],
     },
 }
  
