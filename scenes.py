@@ -5,6 +5,7 @@ import pygame
  
 import config
 import library
+from recommend_ui import RecommendPanel
 from input_system import Action
 from ui_grid import ButtonGrid, GridButton, LibraryGrid, draw_glow, vgradient
  
@@ -25,13 +26,15 @@ class LibraryScene(Scene):
  
     HEADER = 110
     FOOTER = 90
+    RECOMMEND = "__for_you__"
  
     def __init__(self, app) -> None:
         super().__init__(app)
         self.games = library.scan()
         library.load_history(self.games)
         self.sort_mode = 4
-        self.filters = [None] + list(config.EMULATORS)  # None = all consoles
+        # None = all consoles; RECOMMEND = the "For You" tab (always last)
+        self.filters = [None] + list(config.EMULATORS) + [self.RECOMMEND]
         self.filter_index = 0
         self.process = None
         self.running_game = None
@@ -39,13 +42,21 @@ class LibraryScene(Scene):
         w, h = app.screen.get_size()
         self.grid = LibraryGrid(pygame.Rect(40, self.HEADER, w - 80, h - self.HEADER - self.FOOTER),
                                 config.CARD_SIZE, config.CARD_GAP)
+        self.recs = RecommendPanel(self.grid.rect, self.games)
         self.message = (f"{len(self.games)} games found. A/Enter: play   Y/Tab: sort"
                         if self.games else "No games found - add rom_dirs or GAMES in config.py")
         self._refresh()
  
     # ---- library state -------------------------------------------------------
+    @property
+    def on_recommend_tab(self) -> bool:
+        return self.filters[self.filter_index] == self.RECOMMEND
+
     def _refresh(self, keep: library.Game = None) -> None:
         f = self.filters[self.filter_index]
+        if f == self.RECOMMEND:
+            self.recs.start()
+            return
         visible = [g for g in self.games if f is None or g.emulator == f]
         self.grid.set_games(library.sort_games(visible, self.sort_mode), keep)
  
@@ -76,8 +87,14 @@ class LibraryScene(Scene):
                     self._refresh()
                     return
             if self._sort_rect().collidepoint(event.pos):
-                self.cycle_sort()
+                if self.on_recommend_tab:
+                    self.recs.start(force=True)
+                else:
+                    self.cycle_sort()
                 return
+        if self.on_recommend_tab:
+            self.recs.handle_mouse(event)
+            return
         picked = self.grid.handle_mouse(event)
         if picked:
             self.play(picked)
@@ -100,6 +117,16 @@ class LibraryScene(Scene):
             self.message = f"Finished {self.running_game.title}"
             self.process = self.running_game = None
         inp = self.app.input
+        if self.on_recommend_tab:
+            self.recs.handle_input(inp)
+            if inp.pressed(Action.TAB_PREV):
+                self.cycle_filter(-1)
+            if inp.pressed(Action.TAB_NEXT):
+                self.cycle_filter(1)
+            if inp.pressed(Action.BACK):  # B leaves the tab, back to "All"
+                self.filter_index = 0
+                self._refresh()
+            return
         picked = self.grid.handle_input(inp)
         if picked:
             self.play(picked)
@@ -114,7 +141,8 @@ class LibraryScene(Scene):
  
     # ---- drawing ---------------------------------------------------------------
     def _tab_labels(self):
-        return ["All"] + [config.EMULATORS[k]["console"] for k in self.filters[1:]]
+        return (["All"] + [config.EMULATORS[k]["console"] for k in self.filters[1:-1]]
+                + ["For You"])
  
     def _tab_rects(self):
         f, x, out = self.app.fonts["small"], 40, []
@@ -136,7 +164,8 @@ class LibraryScene(Scene):
         surface.blit(self.bg, (0, 0))
  
         # header
-        surface.blit(f["title"].render("Library", True, th["text"]), (40, 18))
+        heading = "For You" if self.on_recommend_tab else "Library"
+        surface.blit(f["title"].render(heading, True, th["text"]), (40, 18))
         brand = f["small"].render(config.TITLE, True, th["accent"])
         surface.blit(brand, brand.get_rect(topright=(w - 40, 30)))
  
@@ -154,18 +183,32 @@ class LibraryScene(Scene):
         sr = self._sort_rect()
         pygame.draw.rect(surface, th["panel"], sr, border_radius=15)
         pygame.draw.rect(surface, th["border"], sr, width=1, border_radius=15)
-        t = f["small"].render(f"Sort: {library.SORT_MODES[self.sort_mode][0]}  (Y/Tab)", True, th["text"])
+        label = ("Refresh  (Y/Tab)" if self.on_recommend_tab
+                 else f"Sort: {library.SORT_MODES[self.sort_mode][0]}  (Y/Tab)")
+        t = f["small"].render(label, True, th["text"])
         surface.blit(t, t.get_rect(center=sr.center))
  
         pygame.draw.line(surface, th["border"], (40, self.HEADER - 4), (w - 40, self.HEADER - 4))
  
-        self.grid.draw(surface, f["card"], f["small"], th, self.app.time)
+        if self.on_recommend_tab:
+            self.recs.draw(surface, f, th, self.app.time)
+        else:
+            self.grid.draw(surface, f["card"], f["small"], th, self.app.time)
  
         # footer
         bar = pygame.Rect(0, h - self.FOOTER, w, self.FOOTER)
         pygame.draw.rect(surface, th["panel"], bar)
         pygame.draw.line(surface, th["border"], bar.topleft, bar.topright)
         pygame.draw.line(surface, th["accent"], (40, bar.y), (120, bar.y), 2)
+        if self.on_recommend_tab:
+            surface.blit(f["body"].render(self.recs.status, True, th["text"]), (40, h - 78))
+            r = self.recs.selected
+            if r:
+                info = f"{r.title}  -  {r.console}  -  {r.reason}"
+                surface.blit(f["small"].render(info, True, th["text_dim"]), (40, h - 46))
+            hint = f["small"].render("LB / RB: switch tabs  |  B / Esc: back", True, th["text_dim"])
+            surface.blit(hint, hint.get_rect(topright=(w - 40, h - 46)))
+            return
         surface.blit(f["body"].render(self.message, True, th["text"]), (40, h - 78))
         g = self.grid.selected
         if g:
