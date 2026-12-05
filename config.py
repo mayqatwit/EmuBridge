@@ -22,7 +22,7 @@ EMULATORS = {
     "dolphin": {
         "name": "Dolphin", "console": "GameCube / Wii", "color": (176, 66, 200),
         "exe": r"C:\Program Files\Dolphin\Dolphin.exe" if _WIN else "dolphin-emu",
-        "args": ["-b", "-e", "{game}"],
+        "args": ["-b", "-e", "{game}", "--config", "Dolphin.Display.Fullscreen=True"],
         "extensions": [".iso", ".gcm", ".gcz", ".rvz", ".wbfs", ".ciso", ".wad"],
         "rom_dirs": ["Games/gamecube", "Games/wii"],
     },
