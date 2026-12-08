@@ -1,7 +1,11 @@
+
+
 """A grid of buttons with a single focused cell, driven by Actions or the mouse."""
 from __future__ import annotations
  
 import math
+import queue
+import threading
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Sequence
  
@@ -173,6 +177,46 @@ class ButtonGrid:
             surface.blit(label, label.get_rect(center=r.center))
  
  
+class _CoverLoader:
+    """Finds box art for library games in a background thread.
+
+    Reuses the recommender's cache (.emubridge_cache/): art already downloaded`
+    shows instantly; anything missing is looked up once and saved there too.
+    """
+
+    def __init__(self) -> None:
+        self.files: dict = {}          # game path -> image file, or None
+        self._queue: "queue.Queue" = queue.Queue()
+        self._thread = None
+
+    def request(self, game) -> Optional[str]:
+        key = game.path
+        if key not in self.files:
+            self.files[key] = None
+            self._queue.put(game)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, daemon=True)
+                self._thread.start()
+        return self.files[key]
+
+    def _run(self) -> None:
+        try:
+            import recommender
+        except Exception:
+            return
+        while True:
+            game = self._queue.get()
+            try:
+                for plat in recommender.platforms_for_game(game):
+                    info = recommender.vgcollect_lookup(game.title, plat)
+                    path = recommender.cover_path(info["cover"]) if info else None
+                    if path:
+                        self.files[game.path] = path
+                        break
+            except Exception:
+                pass
+
+
 class LibraryGrid:
     """Scrolling grid of game cards (cover-style tiles), Steam library style."""
  
@@ -189,6 +233,8 @@ class LibraryGrid:
         self.scroll = 0.0       # current pixel offset (animated)
         self.target = 0         # wanted pixel offset
         self._big_font = None   # lazily created, for the cover initial
+        self._loader = _CoverLoader()
+        self._art: dict = {}    # (file, size) -> rounded, scaled surface or None
  
     def set_games(self, games, keep=None) -> None:
         self.games = list(games)
@@ -265,6 +311,37 @@ class LibraryGrid:
             lines.append(cur)
         return lines[:4]
  
+    def _cover(self, game, size, bottom):
+        file = self._loader.request(game)
+        if not file:
+            return None
+        key = (file, size)
+        if key not in self._art:
+            try:
+                img = pygame.image.load(file).convert()
+                iw, ih = img.get_size()
+                k = max(size[0] / iw, size[1] / ih)
+                img = pygame.transform.smoothscale(img, (max(size[0], round(iw * k)), max(size[1], round(ih * k))))
+                crop = pygame.Rect(0, 0, *size)
+                crop.center = img.get_rect().center
+                art = pygame.Surface(size, pygame.SRCALPHA)
+                art.blit(img.subsurface(crop), (0, 0))
+                # fade the lower part to dark so the title stays readable
+                h = size[1]
+                start = int(h * 0.45)
+                fade = pygame.Surface((size[0], 1), pygame.SRCALPHA)
+                for y in range(start, h):
+                    fade.fill((*bottom[:3], int(235 * (y - start) / max(1, h - start - 1))))
+                    art.blit(fade, (0, y))
+                # rounded corners to match the cards
+                mask = pygame.Surface(size, pygame.SRCALPHA)
+                pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=self.RADIUS)
+                art.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+                self._art[key] = art
+            except Exception:
+                self._art[key] = None
+        return self._art[key]
+
     def draw(self, surface, font, small, theme, t: float) -> None:
         import config  # local import keeps ui_grid free of app config at import time
         self.scroll += (self.target - self.scroll) * 0.25
@@ -282,11 +359,15 @@ class LibraryGrid:
             if focused:
                 draw_glow(surface, r, theme["accent"], rad, 0.7 + 0.3 * pulse, 14)
             # gradient cover: console colour fading into near-black
-            surface.blit(vgradient(r.size, color, theme["card_bottom"], rad), r.topleft)
-            # big faint initial as stand-in cover art
-            initial = self._big_font.render(game.title[:1].upper() or "?", True, (255, 255, 255))
-            initial.set_alpha(34)
-            surface.blit(initial, initial.get_rect(center=(r.centerx, r.y + int(r.h * 0.42))))
+            art = self._cover(game, r.size, theme["card_bottom"])
+            if art:
+                surface.blit(art, r.topleft)
+            else:
+                surface.blit(vgradient(r.size, color, theme["card_bottom"], rad), r.topleft)
+                # big faint initial as stand-in cover art
+                initial = self._big_font.render(game.title[:1].upper() or "?", True, (255, 255, 255))
+                initial.set_alpha(34)
+                surface.blit(initial, initial.get_rect(center=(r.centerx, r.y + int(r.h * 0.42))))
             # console badge (pill)
             badge = small.render(game.console, True, theme["text"])
             pill = badge.get_rect(topleft=(r.x + 12, r.y + 12)).inflate(16, 8)
@@ -337,3 +418,5 @@ class LibraryGrid:
             pygame.draw.rect(surface, theme["accent"], (track.x, th_y, track.w, th_h), border_radius=2)
         surface.set_clip(prev_clip)
  
+
+

@@ -223,3 +223,21 @@ __marimo__/
 .streamlit/secrets.toml
 
 Games/*
+.emubridge_cache/**
+.emulator_bridge.json
+
+.config
+
+# Keep the installer profiles without including local emulator data.
+/.config/**
+!/.config/PCSX2/
+!/.config/PCSX2/inputprofiles/
+!/.config/PCSX2/inputprofiles/First.ini
+!/.config/dolphin/
+!/.config/dolphin/Profiles/
+!/.config/dolphin/Profiles/GCPad/
+!/.config/dolphin/Profiles/GCPad/xboxGC.ini
+!/.config/dolphin/Profiles/GCPad/switchProGC.ini
+!/.config/dolphin/Profiles/Wiimote/
+!/.config/dolphin/Profiles/Wiimote/xboxWII.ini
+!/.config/dolphin/Profiles/Wiimote/switchProWii.ini

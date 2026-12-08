@@ -6,6 +6,9 @@ WINDOW_SIZE = (1280, 760)
 FPS = 60
 TITLE = "EmuBridge"
  
+LLM_ENABLED = False
+DRAW_BUTTONS_HELD = True
+
 # ---- Emulators ------------------------------------------------------------
 # "exe": path to the emulator program (edit for your machine).
 # "args": command-line arguments; {game} is replaced with the game file path.
@@ -36,7 +39,7 @@ EMULATORS = {
     "xenia": {
         "name": "xenia", "console": "Xbox 360", "color": (15, 252, 3),
         "exe": r"C:\Program Files\xemu\xemu.exe" if _WIN else "xenia",
-        "args": ["--fullscreen", "{game}"],
+        "args": ["--fullscreen", "{game}"] if _WIN else ["--fullscreen", "--hid=sdl", "{game}"],
         "extensions": [".iso", ".xiso"],
         "rom_dirs": ["Games/xbox360"],
     },

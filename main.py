@@ -7,6 +7,8 @@ import os
 
 # Let the library hear the controller even while an emulator window has focus.
 os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+# Keep the fullscreen launcher visible behind the emulator when focus moves.
+os.environ.setdefault("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0")
 
 import pygame
 
