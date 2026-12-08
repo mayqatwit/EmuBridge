@@ -1,3 +1,5 @@
+
+
 """Game recommendations for EmuBridge.
 
 How it works
@@ -51,9 +53,19 @@ _FOLDER_HINTS = {"gamecube": "gc", "gc": "gc", "ngc": "gc", "wii": "wii",
 
 USER_AGENT = "Mozilla/5.0 (EmuBridge recommender)"
 VGC = "https://vgcollect.com"
-CACHE_DIR = os.path.expanduser(getattr(config, "RECOMMEND_CACHE_DIR", "~/.emubridge_cache"))
+CACHE_DIR = os.path.expanduser(getattr(config, "RECOMMEND_CACHE_DIR", ".emubridge_cache"))
 RECOMMEND_COUNT = getattr(config, "RECOMMEND_COUNT", 10)
 ONLINE = getattr(config, "RECOMMEND_ONLINE", True)
+
+# ---- local AI (LM Studio) -------------------------------------------------------------
+# Optional: a model running in LM Studio re-ranks the candidates and writes the
+# "why" line. If LM Studio isn't installed/running, the normal scorer is used.
+# All settings can be overridden in config.py; none are required.
+LLM_ENABLED = getattr(config, "LLM_ENABLED", True)
+LLM_URL = getattr(config, "LLM_URL", "http://localhost:1234/v1")
+LLM_MODEL = getattr(config, "LLM_MODEL", "qwen2.5-7b-instruct")
+LLM_AUTOSTART = getattr(config, "LLM_AUTOSTART", True)  # start server + load model via `lms`
+LLM_TIMEOUT = getattr(config, "LLM_TIMEOUT", 90)
 
 # ---- built-in catalog ------------------------------------------------------------
 # (title, platform, rating 0-100, genres, tags)
@@ -534,6 +546,114 @@ def _spread(items, count, key):
     return out
 
 
+# ---- local AI re-ranking -----------------------------------------------------------------
+def _llm_get(path: str, timeout: float = 2.0):
+    with urllib.request.urlopen(LLM_URL + path, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _lms_cmd() -> Optional[str]:
+    """Find LM Studio's `lms` command-line tool."""
+    import shutil
+    exe = shutil.which("lms")
+    if exe:
+        return exe
+    for cand in ("~/.lmstudio/bin/lms", "~/.lmstudio/bin/lms.exe", "~/.cache/lm-studio/bin/lms"):
+        cand = os.path.expanduser(cand)
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def llm_ready(status=None) -> bool:
+    """True when LM Studio answers with the model available. Starts it if allowed."""
+    if not LLM_ENABLED:
+        return False
+    try:
+        _llm_get("/models")
+        return True
+    except Exception:
+        pass
+    if not LLM_AUTOSTART:
+        return False
+    lms = _lms_cmd()
+    if not lms:
+        return False
+    import subprocess
+    try:
+        if status:
+            status("Starting local AI (LM Studio)...")
+        subprocess.run([lms, "server", "start"], capture_output=True, timeout=30)
+        if status:
+            status(f"Loading {LLM_MODEL}... (first time can take a minute)")
+        subprocess.run([lms, "load", LLM_MODEL, "-y"], capture_output=True, timeout=180)
+        _llm_get("/models", timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+def llm_rerank(games, candidates: List[Recommendation], count: int) -> Optional[List[Recommendation]]:
+    """Ask the local model to choose `count` games from `candidates` and explain each.
+    Returns None on any problem so the caller keeps the normal picks."""
+    played = sorted((g for g in games if _weight(g) > 0), key=_weight, reverse=True)[:15]
+    history = "\n".join(f"- {g.title} ({_weight(g):.1f})" for g in played) or "- (no play history yet)"
+    by_title = {c.title: c for c in candidates}
+    lines = []
+    for c in candidates:
+        cg = next((x for x in CATALOG if x.title == c.title), None)
+        tags = ", ".join(cg.genres + cg.tags) if cg else ""
+        lines.append(f"- {c.title} | {c.console} | {c.rating}/100 | {tags}")
+    prompt = (
+        "You recommend retro console games. Player's most played games "
+        "(number = hours or launches):\n" + history +
+        f"\n\nChoose the {count} best games for this player ONLY from this list "
+        "(title | console | rating | tags):\n" + "\n".join(lines) +
+        "\n\nFavor variety and real similarity in feel. For each pick, write a short "
+        "reason (max 12 words) that mentions a game they played when possible. "
+        "Copy titles exactly."
+    )
+    schema = {"type": "object", "properties": {"picks": {"type": "array", "items": {
+        "type": "object", "properties": {"title": {"type": "string", "enum": list(by_title)},
+                                         "reason": {"type": "string"}},
+        "required": ["title", "reason"]}}}, "required": ["picks"]}
+    body = json.dumps({
+        "model": LLM_MODEL, "temperature": 0.4,
+        "messages": [{"role": "user", "content": prompt}],
+        "response_format": {"type": "json_schema",
+                            "json_schema": {"name": "picks", "strict": True, "schema": schema}},
+    }).encode("utf-8")
+    try:
+        req = urllib.request.Request(LLM_URL + "/chat/completions", data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT) as r:
+            content = json.loads(r.read().decode("utf-8"))["choices"][0]["message"]["content"]
+        m = re.search(r"\{.*\}", content, re.S)
+        picks = json.loads(m.group(0) if m else content)["picks"]
+    except Exception:
+        return None
+    out, seen = [], set()
+    for p in picks:
+        c = by_title.get(str(p.get("title", "")).strip())
+        if not c or c.title in seen:
+            continue
+        seen.add(c.title)
+        reason = str(p.get("reason", "")).strip()[:90]
+        if reason:
+            c.reason = reason
+        out.append(c)
+        if len(out) == count:
+            break
+    if len(out) < max(3, count // 2):
+        return None
+    for c in candidates:  # top up if the model returned too few
+        if len(out) >= count:
+            break
+        if c.title not in seen:
+            out.append(c)
+    return out
+
+
 # ---- background worker ----------------------------------------------------------------
 class RecommendationJob:
     """Runs recommend() + VGCollect lookups + cover downloads off the UI thread.
@@ -554,10 +674,23 @@ class RecommendationJob:
     def _bump(self) -> None:
         self.version += 1
 
+    def _set_status(self, text: str) -> None:
+        self.status = text
+        self._bump()
+
     def _run(self) -> None:
         try:
             items, heading = recommend(self.games)
             self.items, self.heading = items, heading
+            self._bump()
+            if llm_ready(self._set_status):
+                self.status = "Local AI is picking games for you..."
+                self._bump()
+                pool, _ = recommend(self.games, count=RECOMMEND_COUNT * 4)
+                ai = llm_rerank(self.games, pool, RECOMMEND_COUNT)
+                if ai:
+                    items = ai
+                    self.items, self.heading = items, heading + "  (AI picks)"
             self.status = "Fetching box art from VGCollect..."
             self._bump()
             for r in items:
@@ -571,3 +704,5 @@ class RecommendationJob:
             self.status = f"Recommendations failed: {exc}"
         self.done = True
         self._bump()
+
+

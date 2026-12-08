@@ -32,7 +32,7 @@ class LibraryScene(Scene):
         super().__init__(app)
         self.games = library.scan()
         library.load_history(self.games)
-        self.sort_mode = 4
+        self.sort_mode = 2
         # None = all consoles; RECOMMEND = the "For You" tab (always last)
         self.filters = [None] + list(config.EMULATORS) + [self.RECOMMEND]
         self.filter_index = 0
@@ -116,6 +116,8 @@ class LibraryScene(Scene):
         if self.process and self.process.poll() is not None:
             self.message = f"Finished {self.running_game.title}"
             self.process = self.running_game = None
+            self.exit_hold = 0.0
+            return
         inp = self.app.input
         if self.on_recommend_tab:
             self.recs.handle_input(inp)
@@ -219,8 +221,11 @@ class LibraryScene(Scene):
         surface.blit(hint, hint.get_rect(topright=(w - 40, h - 46)))
         held = [b for joy in self.app.input.joysticks.values()
                 for b in range(joy.get_numbuttons()) if joy.get_button(b)]
-        dbg = f["small"].render(f"held buttons: {held}", True, th["text_dim"])
-        surface.blit(dbg, (40, h - 22))
+
+
+        # UNCOMMENT THIS IF YOU NEED TO SEE WHAT BUTTON CODES YOUR CONTROLLER GIVES
+        # dbg = f["small"].render(f"held buttons: {held}", True, th["text_dim"])
+        # surface.blit(dbg, (40, h - 22))
  
  
 class ConfirmQuitScene(Scene):

@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import time
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 import config
+from emulator_runtime import find_emulator
 
 
 @dataclass
@@ -106,20 +106,27 @@ def save_history(games: List[Game]) -> None:
 # ---- launching ----------------------------------------------------------------
 def build_command(game: Game) -> List[str]:
     emu = config.EMULATORS[game.emulator]
-    exe = os.path.expanduser(emu["exe"])
-    return [exe] + [a.replace("{game}", game.path) for a in emu["args"]]
+    kind, command = find_emulator(game.emulator)
+    path = game.path
+    if kind == "flatpak":
+        path = os.path.realpath(path)
+        # Give custom ROM directories read access for this invocation only.
+        command.insert(2, f"--filesystem={os.path.dirname(path)}:ro")
+    return (command or [os.path.expanduser(emu["exe"])]) + [
+        arg.replace("{game}", path) for arg in emu["args"]
+    ]
 
 
 def launch(game: Game) -> Tuple[Optional[subprocess.Popen], str]:
     """Start the game's emulator. Returns (process or None, status message)."""
     emu = config.EMULATORS[game.emulator]
     cmd = build_command(game)
-    if not (os.path.exists(cmd[0]) or shutil.which(cmd[0])):
-        return None, f"{emu['name']} not found at {cmd[0]} - set its path in config.py"
     if not game.exists:
         return None, f"Game file missing: {game.path}"
     try:
         proc = subprocess.Popen(cmd)
+    except FileNotFoundError:
+        return None, f"{emu['name']} not found at {cmd[0]} - set its path in config.py"
     except OSError as exc:
         return None, f"Could not start {emu['name']}: {exc}"
     game.last_played = time.time()
@@ -128,11 +135,34 @@ def launch(game: Game) -> Tuple[Optional[subprocess.Popen], str]:
 
 
 def stop(proc: subprocess.Popen, timeout: float = 3.0) -> None:
-    """Close an emulator: ask politely first, force it if it won't go."""
+    """Close an emulator, targeting its sandbox when launched by Flatpak."""
     if proc.poll() is not None:
         return
+    args = proc.args
+    if (isinstance(args, (list, tuple)) and len(args) >= 2
+            and os.path.basename(args[0]) == "flatpak" and args[1] == "run"):
+        _stop_flatpak(proc, timeout)
+        if proc.poll() is not None:
+            return
     proc.terminate()
     try:
         proc.wait(timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
+
+
+def _stop_flatpak(proc: subprocess.Popen, timeout: float) -> None:
+    flatpak = proc.args[0]
+    try:
+        instances = subprocess.check_output(
+            [flatpak, "ps", "--columns=instance,pid"], text=True, timeout=timeout
+        )
+        for row in instances.splitlines():
+            instance, _, pid = row.partition("\t")
+            if pid.strip() == str(proc.pid) and instance.isdecimal():
+                subprocess.run([flatpak, "kill", instance], check=True, timeout=timeout)
+                proc.wait(timeout)
+                return
+    except (OSError, subprocess.SubprocessError):
+        # Fall back to signaling the wrapper if Flatpak cannot stop the sandbox.
+        return
