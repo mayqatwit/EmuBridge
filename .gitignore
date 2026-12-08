@@ -223,8 +223,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 Games/*
-.emulator_bridge_cache/**
-.eumlator_bridge.json
+.emubridge_cache/**
+.emulator_bridge.json
+
+.config
 
 # Keep the installer profiles without including local emulator data.
 /.config/**
