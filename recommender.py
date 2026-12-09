@@ -38,13 +38,14 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import config
 
 # ---- consoles -----------------------------------------------------------------
-# platform code -> (display name, emulator key in config.EMULATORS, VGCollect label prefix)
-PLATFORMS: Dict[str, Tuple[str, str, str]] = {
-    "ps2": ("PlayStation 2", "pcsx2", "PS2"),
-    "gc": ("GameCube", "dolphin", "GC"),
-    "wii": ("Wii", "dolphin", "Wii"),
-    "xbox": ("Xbox", "xemu", "Xbox"),
-    "x360": ("Xbox 360", "xenia", "Xbox 360"),
+# platform code -> (display name, emulator key in config.EMULATORS, VGCollect labels)
+PLATFORMS: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
+    "ps1": ("PlayStation", "duckstation", ("PS1", "PlayStation")),
+    "ps2": ("PlayStation 2", "pcsx2", ("PS2",)),
+    "gc": ("GameCube", "dolphin", ("GC",)),
+    "wii": ("Wii", "dolphin", ("Wii",)),
+    "xbox": ("Xbox", "xemu", ("Xbox",)),
+    "x360": ("Xbox 360", "xenia", ("Xbox 360",)),
 }
 
 # Which platform codes a ROM folder name points to (dolphin covers two consoles).
@@ -348,7 +349,8 @@ def vgcollect_lookup(title: str, platform: str) -> Optional[dict]:
         return None  # not found recently - retry after a week
     if not ONLINE:
         return None
-    label = PLATFORMS[platform][2]
+    prefixes = tuple(f"{label}{suffix}" for label in PLATFORMS[platform][2]
+                     for suffix in (" [", " Digital ["))
     try:
         page = _fetch(search_url(title)).decode("utf-8", "replace")
     except Exception:
@@ -356,7 +358,7 @@ def vgcollect_lookup(title: str, platform: str) -> Optional[dict]:
     best, best_score = None, 0.0
     for item_id, plat, extra, name in _ITEM_RE.findall(page):
         plat = html.unescape(plat).strip()
-        if not (plat.startswith(label + " [") or plat.startswith(label + " Digital [")):
+        if not plat.startswith(prefixes):
             continue
         score = similarity(title, html.unescape(name))
         if score < 0.75:

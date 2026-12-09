@@ -62,7 +62,7 @@ GAMES = [
 LIBRARY_STATE_FILE = ".emulator_bridge.json"
  
 # ---- Library grid ---------------------------------------------------------
-DISPLAY_ART = False     # Set to False to use placeholder covers in the library.
+DISPLAY_ART = True     # Set to False to use placeholder covers in the library.
 CARD_SIZE = (180, 240)   # width, height of each game tile
 CARD_GAP = 22
  
