@@ -34,6 +34,7 @@ class Action(enum.Enum):
     CONFIRM = enum.auto()
     BACK = enum.auto()
     SORT = enum.auto()
+    REFRESH_LIBRARY = enum.auto()
     TAB_PREV = enum.auto()    # left bumper  (LB)
     TAB_NEXT = enum.auto()    # right bumper (RB)
     TRIGGER_L = enum.auto()   # left trigger  (LT) - registered, free to use
@@ -50,6 +51,7 @@ KEY_BINDINGS: Dict[Action, tuple] = {
     Action.CONFIRM: (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE),
     Action.BACK: (pygame.K_ESCAPE, pygame.K_BACKSPACE),
     Action.SORT: (pygame.K_TAB, pygame.K_q),
+    Action.REFRESH_LIBRARY: (pygame.K_x,),
     Action.TAB_PREV: (pygame.K_PAGEUP, pygame.K_LEFTBRACKET),
     Action.TAB_NEXT: (pygame.K_PAGEDOWN, pygame.K_RIGHTBRACKET),
 }

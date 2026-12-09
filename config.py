@@ -88,6 +88,7 @@ JOY_PROFILES = [
         "buttons": {
             "confirm": (0,),        # A  (bottom)
             "back": (1,),           # B  (right)
+            "refresh_library": (3,), # X  (left)
             "sort": (4,),           # Y  (top)
             "tab_prev": (6,),       # LB
             "tab_next": (7,),       # RB

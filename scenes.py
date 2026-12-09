@@ -59,6 +59,16 @@ class LibraryScene(Scene):
             return
         visible = [g for g in self.games if f is None or g.emulator == f]
         self.grid.set_games(library.sort_games(visible, self.sort_mode), keep)
+
+    def refresh_library(self) -> None:
+        selected = self.grid.selected
+        self.games = library.scan()
+        library.load_history(self.games)
+        self.recs.games = self.games
+        self.recs.job = None
+        keep = next((game for game in self.games if selected and game.path == selected.path), None)
+        self._refresh(keep)
+        self.message = f"Library refreshed. {len(self.games)} games found."
  
     def cycle_sort(self) -> None:
         self.sort_mode = (self.sort_mode + 1) % len(library.SORT_MODES)
@@ -128,6 +138,9 @@ class LibraryScene(Scene):
             if inp.pressed(Action.BACK):  # B leaves the tab, back to "All"
                 self.filter_index = 0
                 self._refresh()
+            return
+        if inp.pressed(Action.REFRESH_LIBRARY):
+            self.refresh_library()
             return
         picked = self.grid.handle_input(inp)
         if picked:
@@ -217,7 +230,8 @@ class LibraryScene(Scene):
             emu = config.EMULATORS[g.emulator]["name"]
             info = f"{g.title}  -  {g.console} via {emu}  -  played {g.play_count}x"
             surface.blit(f["small"].render(info, True, th["text_dim"]), (40, h - 46))
-        hint = f["small"].render("LB / RB: switch tabs  |  B / Esc: quit", True, th["text_dim"])
+        hint = f["small"].render("X: refresh library  |  LB / RB: switch tabs  |  B / Esc: quit",
+                                 True, th["text_dim"])
         surface.blit(hint, hint.get_rect(topright=(w - 40, h - 46)))
         held = [b for joy in self.app.input.joysticks.values()
                 for b in range(joy.get_numbuttons()) if joy.get_button(b)]
