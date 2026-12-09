@@ -43,6 +43,13 @@ EMULATORS = {
         "extensions": [".iso", ".xiso"],
         "rom_dirs": ["Games/xbox360"],
     },
+    "duckstation": {
+        "name": "duckstation", "console": "PlayStation", "color": (65, 60, 201),
+        "exe": r"C:\Program Files\DuckStation\duckstation.exe" if _WIN else "duckstation",
+        "args": ["{game}"],
+        "extensions": [".iso", ".bin"],
+        "rom_dirs": ["Games/ps1"],
+    },
 }
  
 # Games added by hand (in addition to anything found in rom_dirs).
