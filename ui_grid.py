@@ -67,11 +67,13 @@ class GridButton:
     on_press: Optional[Callable[["GridButton"], None]] = None
     toggled: bool = False
     enabled: bool = True
+    checkbox: bool = False
  
  
 class ButtonGrid:
     def __init__(self, rect, cols: int, buttons: Sequence[GridButton],
-                 gap: int = 16, wrap: bool = True, start_index: int = 0) -> None:
+                 gap: int = 16, wrap: bool = True, start_index: int = 0,
+                 full_width_last: bool = False) -> None:
         if not buttons:
             raise ValueError("ButtonGrid needs at least one button")
         self.rect = pygame.Rect(rect)
@@ -80,6 +82,7 @@ class ButtonGrid:
         self.rows = math.ceil(len(self.buttons) / self.cols)
         self.gap = gap
         self.wrap = wrap
+        self.full_width_last = full_width_last and len(self.buttons) % self.cols == 1
         self.index = start_index
         self.rects = self._layout()
  
@@ -92,6 +95,8 @@ class ButtonGrid:
             out.append(pygame.Rect(round(self.rect.x + c * (cw + self.gap)),
                                    round(self.rect.y + r * (ch + self.gap)),
                                    round(cw), round(ch)))
+        if self.full_width_last:
+            out[-1].width = self.rect.width
         return out
  
     @property
@@ -101,6 +106,10 @@ class ButtonGrid:
     def move(self, dcol: int, drow: int) -> bool:
         """Step focus, skipping empty or disabled cells. Returns True if it moved."""
         row, col = divmod(self.index, self.cols)
+        if self.full_width_last and row == self.rows - 1:
+            if not drow:
+                return False
+            col = self.cols - 1
         for _ in range(max(self.rows, self.cols)):
             prev = (row, col)
             col += dcol
@@ -114,6 +123,8 @@ class ButtonGrid:
                 if (row, col) == prev:
                     return False
             i = row * self.cols + col
+            if self.full_width_last and row == self.rows - 1:
+                i = len(self.buttons) - 1
             if i < len(self.buttons) and self.buttons[i].enabled:
                 if i == self.index:
                     return False
@@ -175,7 +186,17 @@ class ButtonGrid:
             pygame.draw.rect(surface, theme["focus"] if focused else theme["border"], r,
                              width=2 if focused else 1, border_radius=14)
             label = font.render(btn.label, True, fg)
-            surface.blit(label, label.get_rect(center=r.center))
+            label_rect = label.get_rect(center=r.center)
+            if btn.checkbox:
+                box = pygame.Rect(0, 0, 18, 18)
+                box.midleft = (label_rect.left - 13, r.centery)
+                label_rect.x += 13
+                pygame.draw.rect(surface, fg, box, width=2, border_radius=3)
+                if btn.toggled:
+                    x, y = box.topleft
+                    pygame.draw.lines(surface, fg, False,
+                                      [(x + 4, y + 9), (x + 8, y + 13), (x + 14, y + 5)], 2)
+            surface.blit(label, label_rect)
  
  
 class _CoverLoader:

@@ -248,12 +248,19 @@ class ConfirmQuitScene(Scene):
     def __init__(self, app) -> None:
         super().__init__(app)
         w, h = app.screen.get_size()
-        self.panel = pygame.Rect(0, 0, 440, 230)
+        self.panel = pygame.Rect(0, 0, 440, 250)
         self.panel.center = (w // 2, h // 2)
         buttons = [GridButton("Yes", on_press=lambda b: app.quit()),
-                   GridButton("No", on_press=lambda b: app.pop())]
-        area = pygame.Rect(self.panel.x + 30, self.panel.y + 110, self.panel.w - 60, 80)
-        self.grid = ButtonGrid(area, cols=2, buttons=buttons, start_index=1)
+                   GridButton("No", on_press=lambda b: app.pop()),
+                   GridButton("Show artwork", on_press=self.toggle_artwork,
+                              toggled=config.DISPLAY_ART, checkbox=True)]
+        area = pygame.Rect(self.panel.x + 30, self.panel.y + 90, self.panel.w - 60, 130)
+        self.grid = ButtonGrid(area, cols=2, buttons=buttons, start_index=1,
+                               full_width_last=True)
+
+    def toggle_artwork(self, button: GridButton) -> None:
+        config.DISPLAY_ART = not config.DISPLAY_ART
+        button.toggled = config.DISPLAY_ART
  
     def handle_event(self, event) -> None:
         self.grid.handle_mouse(event)
