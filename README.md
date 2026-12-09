@@ -65,6 +65,7 @@ library is empty, check the folder names and the game's file extension against
 | Back or open the quit prompt | B | A | Esc or Backspace |
 | Switch tabs | LB / RB | L / R | Page Up / Page Down or `[` / `]` |
 | Sort library or refresh recommendations | Y | X | Tab or Q |
+| Refresh the game library | X | — | X |
 | Close the running game | Hold Back + Start for one second | Hold Minus + Plus for one second | Use the emulator's quit controls |
 
 With a mouse, click tabs, game cards, or the **Sort** button. Scroll the library

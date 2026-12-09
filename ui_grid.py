@@ -11,6 +11,7 @@ from typing import Callable, List, Optional, Sequence
  
 import pygame
  
+import config
 from input_system import Action, InputManager
  
  
@@ -312,6 +313,8 @@ class LibraryGrid:
         return lines[:4]
  
     def _cover(self, game, size, bottom):
+        if not config.DISPLAY_ART:
+            return None
         file = self._loader.request(game)
         if not file:
             return None
