@@ -43,7 +43,7 @@ PLATFORMS: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
     "ps1": ("PlayStation", "duckstation", ("PS1", "PlayStation")),
     "ps2": ("PlayStation 2", "pcsx2", ("PS2",)),
     "gc": ("GameCube", "dolphin", ("GC",)),
-    "wii": ("Wii", "dolphin", ("Wii",)),
+    "wii": ("Wii", "dolphinW", ("Wii",)),
     "xbox": ("Xbox", "xemu", ("Xbox",)),
     "x360": ("Xbox 360", "xenia", ("Xbox 360",)),
 }

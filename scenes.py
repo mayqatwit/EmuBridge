@@ -19,6 +19,8 @@ class Scene:
     def handle_event(self, event: pygame.event.Event) -> None: ...
     def update(self, dt: float) -> None: ...
     def draw(self, surface: pygame.Surface) -> None: ...
+    def needs_redraw(self) -> bool:
+        return False
  
  
 class LibraryScene(Scene):
@@ -43,6 +45,8 @@ class LibraryScene(Scene):
         self.grid = LibraryGrid(pygame.Rect(40, self.HEADER, w - 80, h - self.HEADER - self.FOOTER),
                                 config.CARD_SIZE, config.CARD_GAP)
         self.recs = RecommendPanel(self.grid.rect, self.games)
+        self._drawn_recommend_version = -1
+        self._drawn_cover_version = -1
         self.message = (f"{len(self.games)} games found. A/Enter: play   Y/Tab: sort"
                         if self.games else "No games found - add rom_dirs or GAMES in config.py")
         self._refresh()
@@ -127,6 +131,7 @@ class LibraryScene(Scene):
             self.message = f"Finished {self.running_game.title}"
             self.process = self.running_game = None
             self.exit_hold = 0.0
+            self.app.invalidate()
             return
         inp = self.app.input
         if self.on_recommend_tab:
@@ -155,6 +160,13 @@ class LibraryScene(Scene):
             self.app.push(ConfirmQuitScene(self.app))
  
     # ---- drawing ---------------------------------------------------------------
+    def needs_redraw(self) -> bool:
+        if self.on_recommend_tab:
+            job = self.recs.job
+            return job is not None and job.version != self._drawn_recommend_version
+        return (self.grid.needs_redraw
+                or self.grid.cover_version != self._drawn_cover_version)
+
     def _tab_labels(self):
         return (["All"] + [config.EMULATORS[k]["console"] for k in self.filters[1:-1]]
                 + ["For You"])
@@ -206,8 +218,10 @@ class LibraryScene(Scene):
         pygame.draw.line(surface, th["border"], (40, self.HEADER - 4), (w - 40, self.HEADER - 4))
  
         if self.on_recommend_tab:
+            self._drawn_recommend_version = self.recs.job.version if self.recs.job else -1
             self.recs.draw(surface, f, th, self.app.time)
         else:
+            self._drawn_cover_version = self.grid.cover_version
             self.grid.draw(surface, f["card"], f["small"], th, self.app.time)
  
         # footer
@@ -238,8 +252,8 @@ class LibraryScene(Scene):
 
 
         # UNCOMMENT THIS IF YOU NEED TO SEE WHAT BUTTON CODES YOUR CONTROLLER GIVES
-        # dbg = f["small"].render(f"held buttons: {held}", True, th["text_dim"])
-        # surface.blit(dbg, (40, h - 22))
+        dbg = f["small"].render(f"held buttons: {held}", True, th["text_dim"])
+        surface.blit(dbg, (40, h - 22))
  
  
 class ConfirmQuitScene(Scene):

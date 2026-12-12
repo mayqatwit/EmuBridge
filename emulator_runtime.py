@@ -22,6 +22,7 @@ LINUX_ALTERNATIVES = {
 APPIMAGE_NAMES = {
     "pcsx2": "pcsx2.AppImage",
     "dolphin": "dolphin-emu.AppImage",
+    "dolphinW": "dolphin-emu.AppImage",
     "xemu": "xemu.AppImage",
     "xenia": "xenia_canary_linux.AppImage",
 }

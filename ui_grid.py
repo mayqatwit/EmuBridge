@@ -169,7 +169,6 @@ class ButtonGrid:
  
     def draw(self, surface: pygame.Surface, font: pygame.font.Font,
              theme: dict, t: float) -> None:
-        pulse = (math.sin(t * 5) + 1) / 2
         for i, (btn, r) in enumerate(zip(self.buttons, self.rects)):
             focused = i == self.index and btn.enabled
             if not btn.enabled:
@@ -181,7 +180,7 @@ class ButtonGrid:
             else:
                 fill, fg = theme["button"], theme["text"]
             if focused:
-                draw_glow(surface, r, theme["accent"], 14, 0.6 + 0.4 * pulse, 14)
+                draw_glow(surface, r, theme["accent"], 14, 0.8, 14)
             pygame.draw.rect(surface, fill, r, border_radius=14)
             pygame.draw.rect(surface, theme["focus"] if focused else theme["border"], r,
                              width=2 if focused else 1, border_radius=14)
@@ -208,6 +207,7 @@ class _CoverLoader:
 
     def __init__(self) -> None:
         self.files: dict = {}          # game path -> image file, or None
+        self.version = 0
         self._queue: "queue.Queue" = queue.Queue()
         self._thread = None
 
@@ -234,6 +234,7 @@ class _CoverLoader:
                     path = recommender.cover_path(info["cover"]) if info else None
                     if path:
                         self.files[game.path] = path
+                        self.version += 1
                         break
             except Exception:
                 pass
@@ -266,6 +267,14 @@ class LibraryGrid:
     @property
     def selected(self):
         return self.games[self.index] if self.games else None
+
+    @property
+    def needs_redraw(self) -> bool:
+        return abs(self.target - self.scroll) > 0.5
+
+    @property
+    def cover_version(self) -> int:
+        return self._loader.version
  
     def _card_rect(self, i: int) -> pygame.Rect:
         r, c = divmod(i, self.cols)
@@ -373,7 +382,6 @@ class LibraryGrid:
             self._big_font = pygame.font.Font(None, 130)
         prev_clip = surface.get_clip()
         surface.set_clip(self.rect)
-        pulse = (math.sin(t * 5) + 1) / 2
         rad = self.RADIUS
         focused_card = None
  
@@ -381,7 +389,7 @@ class LibraryGrid:
             color = config.EMULATORS[game.emulator]["color"]
             draw_shadow(surface, r, rad, 120 if focused else 80)
             if focused:
-                draw_glow(surface, r, theme["accent"], rad, 0.7 + 0.3 * pulse, 14)
+                draw_glow(surface, r, theme["accent"], rad, 0.85, 14)
             # gradient cover: console colour fading into near-black
             art = self._cover(game, r.size, theme["card_bottom"])
             if art:

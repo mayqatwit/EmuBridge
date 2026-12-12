@@ -1,3 +1,4 @@
+#!/home/quentyn/EmuBridge/.venv/bin/python
 """Entry point: python main.py"""
 from __future__ import annotations
 
@@ -21,11 +22,13 @@ class App:
     def __init__(self) -> None:
         pygame.init()
         # self.screen = pygame.display.set_mode(config.WINDOW_SIZE)
+        pygame.display.set_icon(pygame.image.load("images/Emu.png"))
         self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         pygame.display.set_caption(config.TITLE)
         self.clock = pygame.time.Clock()
         self.time = 0.0
         self.running = True
+        self.redraw_needed = True
         self.input = InputManager(
             deadzone=config.AXIS_DEADZONE,
             repeat_delay=config.REPEAT_DELAY,
@@ -57,6 +60,9 @@ class App:
     def quit(self) -> None:
         self.running = False
 
+    def invalidate(self) -> None:
+        self.redraw_needed = True
+
     # ---- main loop --------------------------------------------------------
     def run(self, max_frames: Optional[int] = None) -> None:
         self.push(LibraryScene(self))
@@ -71,11 +77,17 @@ class App:
                 self.input.handle_event(event)
                 if self.scenes:
                     self.scenes[-1].handle_event(event)
+                self.invalidate()
 
             self.input.update(dt)
+            if self.input.actions():
+                self.invalidate()
             if self.scenes:
                 self.scenes[-1].update(dt)
-            self.draw()
+                if self.scenes[-1].needs_redraw():
+                    self.invalidate()
+            if self.redraw_needed:
+                self.draw()
 
             frames += 1
             if max_frames is not None and frames >= max_frames:
@@ -90,6 +102,7 @@ class App:
         for scene in self.scenes[max(start, 0):]:
             scene.draw(self.screen)
         pygame.display.flip()
+        self.redraw_needed = False
 
 
 if __name__ == "__main__":

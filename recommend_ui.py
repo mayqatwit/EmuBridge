@@ -121,8 +121,7 @@ class RecommendPanel:
         head = self.job.heading if self.job else ""
         surface.blit(fonts["body"].render(head, True, theme["text"]), (self.rect.x, self.rect.y + 12))
         if not self.items:
-            dots = "." * (int(t * 3) % 4)
-            msg = fonts["body"].render(f"Working{dots}", True, theme["text_dim"])
+            msg = fonts["body"].render("Working...", True, theme["text_dim"])
             surface.blit(msg, msg.get_rect(center=self.rect.center))
             return
         for i, rec in enumerate(self.items):
